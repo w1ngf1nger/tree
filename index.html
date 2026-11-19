@@ -1,0 +1,592 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>星光圣诞树</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#08081b;color:#fff7f7;font-family:system-ui,sans-serif}canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:pan-y}header{position:absolute;top:8%;left:7%;pointer-events:none}h1{font:italic clamp(44px,7vw,115px)/.87 Georgia,serif;margin:0;letter-spacing:-.07em;text-shadow:0 6px 30px #100719}header p{font-size:12px;letter-spacing:.35em;color:#f7b7cd;margin-top:22px}footer{position:absolute;left:7%;right:7%;bottom:5%;display:flex;align-items:center;gap:12px}button{color:inherit;background:#211a36c9;border:1px solid #e8a3ca59;border-radius:30px;padding:10px 15px;cursor:pointer}button:hover{background:#553450}small{margin-left:auto;color:#e5c8dd}#error{position:absolute;top:50%;width:100%;text-align:center;background:#151023;padding:20px}@media(max-width:650px){header{top:5%}h1{font-size:47px}header p{margin-top:12px}footer{left:5%;right:5%;bottom:4%;flex-wrap:wrap}small{display:none}}
+</style>
+<body>
+<canvas aria-label="星空下旋转的粒子圣诞树"></canvas>
+<header><h1>Merry<br>Christmas</h1><p>星光圣诞树</p></header>
+<footer><button id="play">暂停旋转</button><button id="bloom" aria-pressed="true">光晕 · 开</button><small>拖动树冠旋转</small></footer>
+<p id="error" hidden></p>
+<script>
+'use strict';
+const canvas=document.querySelector('canvas');
+const enhanced=new URLSearchParams(location.search).get('mode')==='hdr';
+const ribbonStart=320000, ribbonCount=21000, starCount=2900;
+const treeCount=ribbonStart+ribbonCount;
+const vertices=new Float32Array((treeCount+starCount+1)*8);
+let index=0,seed=137;
+const rnd=()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296};
+const tau=2*Math.PI;
+const introDuration=4000;
+const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function ribbonHeight(t){return 2.78-5.24*t;}
+function ribbonAngle(t){return 2.1+t*tau*4.15;}
+function ribbonRadius(t,a){return .29+2.39*t+.035*Math.cos(a*2);}
+function entrance(progress){
+  const t=Math.max(0,Math.min(1,(.9-progress)/.79));
+  const a=ribbonAngle(t);
+  const approach=Math.min(1,progress/.11);
+  const arrive=Math.max(0,(progress-.9)/.1);
+  const radius=ribbonRadius(t,a)*approach*(1-arrive);
+  const y=ribbonHeight(t)-1.16*(1-approach)+.65*arrive;
+  const front=arrive>0?y+1.20*arrive:y;
+  return {t,x:radius*Math.cos(a),y,z:radius*Math.sin(a),front,
+    opacity:Math.min(1,progress*32,(1-progress)*35), ribbon:progress>=.11};
+}
+function point(x,y,z,c,power,size,kind){
+  vertices.set([x,y,z,c[0]*power,c[1]*power,c[2]*power,size,kind],index);
+  index+=8;
+}
+const foliage=[[.12,1,.62],[.07,.63,.89],[.19,.82,.4],[.62,.34,1],[.98,.22,.49],[1,.65,.18]];
+const lights=[[1,.22,.5],[.23,.82,1],[1,.72,.25],[.65,.36,1],[.37,1,.64]];
+for(let i=0;i<286000;i++){
+  const tier=Math.floor(10*Math.pow(rnd(),1.35));
+  const a=rnd()*tau, t=Math.pow(rnd(),.55);
+  const b=tier/10;
+  const scallop=.86+.12*Math.cos((9-tier*.4)*a+tier*1.7)+.05*Math.cos(21*a+tier);
+  const r=(2.68*(1-b)+.05)*t*scallop;
+  const y=-2.26+b*5.05+.73*(1-t)-.29*Math.pow(t,4)+.045*Math.sin(a*12+tier)+ (rnd()-.5)*(.08+.23*(1-t));
+  const bright=rnd()<.024;
+  const color=bright?lights[Math.floor(rnd()*lights.length)]:foliage[(tier+Math.floor((a+.15*Math.sin(5*t))*3+40))%foliage.length];
+  point(r*Math.cos(a),y,r*Math.sin(a),color,bright?1.5+rnd()*2.4:.10+rnd()*.50,bright?2.0+rnd()*2.1:.65+rnd()*1.10,0);
+}
+// Flared base, raised bark ridges, and a strand of warm fairy lights.
+function trunkRadius(t,a){
+  const flare=.22*(1-t)**4;
+  const grain=.017*Math.sin(11*a+3*t)+.012*Math.sin(19*a-6*t);
+  return .19+.12*(1-t)+flare+grain;
+}
+const bark=[[.94,.36,.12],[1,.55,.23],[.77,.22,.086],[1,.68,.37],[.74,.28,.22]];
+for(let i=0;i<20000;i++){
+  const t=rnd(), a=rnd()*tau;
+  const ridge=.5+.5*Math.cos(11*a+3*t);
+  const r=trunkRadius(t,a)*(.87+.13*rnd());
+  const y=-3.36+1.48*t+(rnd()-.5)*.065;
+  const strand=Math.floor((a/tau*11+2*t)%bark.length);
+  const color=bark[strand];
+  point(r*Math.cos(a),y,r*Math.sin(a),color,.14+.4*ridge+.21*rnd(),.68+.85*rnd(),0);
+}
+for(let i=0;i<4000;i++){
+  const t=.055+.85*rnd();
+  const a=t*tau*2.75+(rnd()-.5)*.11;
+  const r=trunkRadius(t,a)+.047+.045*rnd();
+  const y=-3.36+1.48*t+(rnd()-.5)*.052;
+  const bead=Math.cos(t*tau*26)>.83;
+  const color=bead?[1,.81,.54]:[1,.33,.46];
+  point(r*Math.cos(a),y,r*Math.sin(a),color,bead?1.7:.44+.37*rnd(),bead?1.7:1.03,0);
+}
+// The topper and its halo rotate with the tree.
+const topperY=3.43;
+const tips=Array.from({length:10},(_,i)=>{
+  const angle=Math.PI/2+i*Math.PI/5;
+  const radius=i%2===0?.405:.179;
+  return [Math.cos(angle)*radius,Math.sin(angle)*radius];
+});
+for(let i=0;i<8000;i++){
+  const edge=i%10;
+  const [ax,ay]=tips[edge], [bx,by]=tips[(edge+1)%10];
+  const mix=rnd(), rim=rnd()<.34;
+  const fill=rim?.95+.05*rnd():Math.sqrt(rnd());
+  const x=(ax+(bx-ax)*mix)*fill, y=(ay+(by-ay)*mix)*fill;
+  const gold=rim?[1,.82,.34]:[1,.64+.24*rnd(),.12+.14*rnd()];
+  point(x,topperY+y,(rnd()-.5)*.065,gold,.32+rnd()*.85,.55+rnd()*.85,1);
+}
+for(let i=0;i<2000;i++){
+  const a=rnd()*tau, r=.31+.48*rnd()**1.65;
+  const glint=rnd()<.035;
+  const power=glint?.67:.07+.27*(1-r/.8);
+  point(r*Math.cos(a),topperY+r*Math.sin(a),(rnd()-.5)*.09,
+    [1,.68,.19],power,glint?1.55:.48+rnd()*.41,1);
+}
+// A satin ribbon follows the cone, with brighter gold threads along both edges.
+for(let i=0;i<ribbonCount;i++){
+  const t=rnd();
+  const across=rnd()*2-1;
+  const a=ribbonAngle(t);
+  const width=.12+.10*t;
+  const y=ribbonHeight(t)+across*width*.5;
+  const r=ribbonRadius(t,a)-across*width*.22;
+  const edge=Math.abs(across)>.79;
+  const satin=.61+.21*Math.cos(across*2.6-a*.55);
+  const color=edge?[1,.70,.33]:[1,.13+.12*satin,.30+.19*satin];
+  const power=edge?.79+rnd()*.38:.31+satin*.38+rnd()*.16;
+  point(r*Math.cos(a),y,r*Math.sin(a),color,power,.67+rnd()*.75,-1-t);
+}
+for(let i=0;i<starCount;i++){
+  const b=rnd(), large=b>.978;
+  point(rnd()*2-1,rnd()*2-1,rnd(),i%3?[.55,.69,1]:[1,.63,.80],large?1.4+rnd()*2:.14+rnd()*.55,large?2+rnd()*3:.65+rnd()*1.7,2);
+}
+
+point(0,0,0,[1,.73,.34],3,22,3);
+
+// Canvas 2D is the default. Project a sample of the same particle model.
+function startCanvasTree(vertices, treeCount) {
+  const oldCanvas = document.querySelector('canvas');
+  const canvas = oldCanvas.cloneNode(false);
+  const ctx = canvas.getContext('2d', {alpha:false});
+  if (!ctx) throw Error('Canvas 2D unavailable');
+  oldCanvas.replaceWith(canvas);
+
+  const sky = document.createElement('canvas');
+  const scene = document.createElement('canvas');
+  const halo = document.createElement('canvas');
+  const bg = sky.getContext('2d');
+  const ink = scene.getContext('2d');
+  const blur = halo.getContext('2d');
+  const play = document.querySelector('#play');
+  const bloom = document.querySelector('#bloom');
+  let spinning = !reducedMotion, glow = true, angle = .26, drag = null;
+  let width, height, cx, cy, unit, last = null, pending = false, dirty = true;
+  const starShape = new Path2D();
+  for(let i=0;i<10;i++){
+    const a=i*Math.PI/5-Math.PI/2, r=i%2===0?1:.43;
+    const x=Math.cos(a)*r, y=Math.sin(a)*r;
+    if(i===0) starShape.moveTo(x,y);
+    else starShape.lineTo(x,y);
+  }
+  starShape.closePath();
+
+  function drawStar(context,x,y,r){
+    context.save();
+    context.translate(x,y);
+    context.scale(r,r);
+    context.fill(starShape);
+    context.restore();
+  }
+
+  function drawDot(context,x,y,r){
+    context.beginPath();
+    context.arc(x,y,r,0,tau);
+    context.fill();
+  }
+
+  let introStart=null, progress=reducedMotion?1:0;
+  // Rasterize the small particles once and reuse them at their projected sizes.
+  const tile=16, columns=32;
+  const sprites=document.createElement('canvas');
+  const spriteIndices=new Map();
+  const dots = [];
+  for (let i = 0; i < treeCount; i += i < 286000 ? 22 : i < ribbonStart ? 9 : 5) {
+    const p = i * 8;
+    const color = Array.from(vertices.subarray(p+3,p+6));
+    const peak = Math.max(...color);
+    const rgb = color.map(v => Math.min(255,16*Math.round(255*Math.pow(v/peak,.57)/16)));
+    const opacity=Math.min(.92,.21+peak*.48);
+    const star=i<286000 && peak>1.5 && i%6===0;
+    const paint='rgba('+rgb.join(',')+','+(Math.round(opacity*16)/16)+')';
+    const key=(star?'star/':'dot/')+paint;
+    if(!spriteIndices.has(key)){
+      spriteIndices.set(key,{index:spriteIndices.size,paint,star});
+    }
+    const sprite=spriteIndices.get(key).index;
+    dots.push({
+      x: vertices[p], y: vertices[p+1], z: vertices[p+2],
+      size: vertices[p+6], ribbon: i>=ribbonStart, ribbonT: -1-vertices[p+7], star,
+      tx:(sprite%columns)*tile, ty:Math.floor(sprite/columns)*tile
+    });
+  }
+
+  sprites.width=columns*tile;
+  sprites.height=Math.ceil(spriteIndices.size/columns)*tile;
+  const stamp=sprites.getContext('2d');
+  for(const {index,paint,star} of spriteIndices.values()){
+    const x=(index%columns)*tile+tile/2, y=Math.floor(index/columns)*tile+tile/2;
+    stamp.fillStyle=paint;
+    (star?drawStar:drawDot)(stamp,x,y,tile/2-1);
+  }
+
+  function resize() {
+    const scale = Math.min(1, 1280/Math.max(innerWidth,innerHeight));
+    width = Math.max(1,Math.round(innerWidth*scale));
+    height = Math.max(1,Math.round(innerHeight*scale));
+    canvas.width = sky.width = scene.width = width;
+    canvas.height = sky.height = scene.height = height;
+    halo.width = Math.max(1,Math.ceil(width/12));
+    halo.height = Math.max(1,Math.ceil(height/12));
+    cx = width*(innerWidth>900?.64:.5);
+    cy = height*(innerWidth<=650?.55:.53);
+    unit = Math.min(height*.108,width*.157);
+    bg.fillStyle = '#08091c';
+    bg.fillRect(0,0,width,height);
+    const night = bg.createRadialGradient(cx,cy,0,cx,cy,Math.max(width,height)*.66);
+    night.addColorStop(0,'#342041');
+    night.addColorStop(.48,'#17132f');
+    night.addColorStop(1,'#08091c');
+    bg.fillStyle = night;
+    bg.fillRect(0,0,width,height);
+
+    // Paint the stars once per resize and reuse the background every frame.
+    for(let p=treeCount*8;p<(treeCount+starCount)*8;p+=16){
+      const x=(vertices[p]+1)*width*.5, y=(1-vertices[p+1])*height*.5;
+      const bright=vertices[p+6]>2.6;
+      bg.fillStyle=vertices[p+3]>vertices[p+5]?'#ffc5dd':'#afc7ff';
+      bg.globalAlpha=bright?.8:.16+vertices[p+2]*.42;
+      if(bright){
+        drawStar(bg,x,y,2.4+vertices[p+2]*1.25);
+      }else{
+        drawDot(bg,x,y,.38+vertices[p+2]*.3);
+      }
+    }
+    bg.globalAlpha=1;
+    invalidate();
+  }
+
+  function draw(){
+    ink.clearRect(0,0,width,height);
+    const c=Math.cos(angle), s=Math.sin(angle);
+    const lead=entrance(progress);
+    const particleScale=Math.min(1,width/690);
+    let alpha=1;
+    for (const p of dots){
+      const visible=progress===1?1:p.ribbon
+        ? (lead.ribbon?Math.max(0,Math.min(1,(p.ribbonT-lead.t)*95)):0)
+        : Math.max(0,Math.min(1,(lead.front-p.y)/.38));
+      if(visible===0)continue;
+      const x=p.x*c-p.z*s;
+      const z=p.x*s+p.z*c;
+      const perspective=15/(15-z*.991-p.y*.133);
+      const size=Math.max(.65,p.size*particleScale)*perspective;
+      const r=p.star?Math.max(2.3,size*1.27):size*(p.ribbon?.66:.55);
+      const half=r*8/7;
+      const sx=cx+x*perspective*unit, sy=cy-(p.y*.991-z*.133)*perspective*unit;
+      const opacity=visible*(p.ribbon&&z<0?.22:1);
+      if(opacity!==alpha){
+        ink.globalAlpha=opacity;
+        alpha=opacity;
+      }
+      ink.drawImage(sprites,p.tx,p.ty,tile,tile,sx-half,sy-half,half*2,half*2);
+    }
+    if(lead.opacity>0){
+      const x=lead.x*c-lead.z*s, z=lead.x*s+lead.z*c;
+      const perspective=15/(15-z*.991-lead.y*.133);
+      const sx=cx+x*perspective*unit, sy=cy-(lead.y*.991-z*.133)*perspective*unit;
+      if(glow){
+        ink.globalAlpha=lead.opacity*.24;
+        ink.fillStyle='#ffc363';
+        drawStar(ink,sx,sy,15*perspective);
+      }
+      ink.globalAlpha=lead.opacity;
+      ink.fillStyle='#ffc05b';
+      drawStar(ink,sx,sy,10*perspective);
+      ink.fillStyle='#fff3c4';
+      drawStar(ink,sx,sy,6.5*perspective);
+    }
+    ink.globalAlpha=1;
+    ctx.drawImage(sky,0,0);
+    ctx.globalCompositeOperation='lighter';
+    if(glow){
+      blur.clearRect(0,0,halo.width,halo.height);
+      blur.drawImage(scene,0,0,halo.width,halo.height);
+      ctx.globalAlpha=.68;
+      ctx.drawImage(halo,-3,-3,width+6,height+6);
+      ctx.globalAlpha=1;
+    }
+    ctx.drawImage(scene,0,0);
+    ctx.globalCompositeOperation='source-over';
+  }
+
+  function frame(now){
+    pending=false;
+    const dt=last===null?0:now-last;
+    const entering=progress<1;
+    if (dirty || entering || (spinning && drag===null)){
+      if(entering){
+        introStart??=now;
+        progress=Math.min(1,(now-introStart)/introDuration);
+      }
+      if(spinning && drag===null){
+        angle+=Math.min(dt,70)*.00017;
+      }
+      draw();
+      dirty=false;
+      last=now;
+    }
+    if(progress<1 || (spinning && drag===null)) schedule();
+  }
+  function schedule(){
+    if(!pending){pending=true;requestAnimationFrame(frame);}
+  }
+  function invalidate(){dirty=true;schedule();}
+  function updatePlay(){play.textContent=spinning?'暂停旋转':'继续旋转';}
+  updatePlay();
+  play.onclick=()=>{spinning=!spinning;last=null;updatePlay();invalidate();};
+  bloom.onclick=()=>{
+    glow=!glow;
+    bloom.textContent='光晕 · '+(glow?'开':'关');
+    bloom.setAttribute('aria-pressed',String(glow));
+    invalidate();
+  };
+  canvas.onpointerdown=e=>{
+    if(progress<1 || drag!==null)return;
+    drag=e.clientX;
+    canvas.setPointerCapture(e.pointerId);
+  };
+  canvas.onpointermove=e=>{
+    if(drag===null || !canvas.hasPointerCapture(e.pointerId))return;
+    angle+=(e.clientX-drag)*.009;
+    drag=e.clientX;
+    invalidate();
+  };
+  canvas.onlostpointercapture=()=>{drag=null;last=null;invalidate();};
+  window.addEventListener('resize',resize);
+  resize();
+}
+
+function startWebGLTree(){
+const gl=canvas.getContext('webgl2',{alpha:false,antialias:false});
+if(!gl) throw Error('WebGL 2 unavailable');
+const hdr=Boolean(gl.getExtension('EXT_color_buffer_float'));
+const linearFloat=Boolean(gl.getExtension('OES_texture_float_linear'));
+function shader(kind,source){
+  const s=gl.createShader(kind);
+  gl.shaderSource(s,'#version 300 es\nprecision highp float;\n'+source);
+  gl.compileShader(s);
+  if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));
+  return s;
+}
+function program(v,f){
+  const p=gl.createProgram();
+  gl.attachShader(p,shader(gl.VERTEX_SHADER,v));
+  gl.attachShader(p,shader(gl.FRAGMENT_SHADER,f));
+  gl.linkProgram(p);
+  if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));
+  return p;
+}
+const particles=program(`
+layout(location=0) in vec3 pos;
+layout(location=1) in vec3 color;
+layout(location=2) in vec2 info;
+uniform vec2 viewport;
+uniform float angle,time,scale,offset,front,ribbonFront,revealDone,leaderOpacity;
+uniform vec3 leader;
+out vec3 light;
+out float kind;
+void main(){
+  kind=info.y;
+  float pulse=.83+.17*sin(time*(1.+fract(pos.x*43.))*1.6+pos.y*27.+pos.z*16.);
+  bool ribbon=kind<0.;
+  float visible=ribbon?smoothstep(0.,.015,-1.-kind-ribbonFront):smoothstep(0.,.38,front-pos.y);
+  if(revealDone>.5 || kind==2.)visible=1.;
+  if(kind==3.)visible=leaderOpacity;
+  light=color*pulse*visible;
+  if(kind==2.){
+    gl_Position=vec4(pos.xy,0.,1.);
+    gl_PointSize=info.x*scale;
+  }else{
+    float c=cos(angle), s=sin(angle);
+    vec3 source=kind==3.?leader:pos;
+    vec3 p=vec3(source.x*c-source.z*s,source.y,source.x*s+source.z*c);
+    if(kind==1.)p.y+=.035*sin(time*2.);
+    float y=p.y*.991-p.z*.133;
+    float z=p.z*.991+p.y*.133;
+    float perspective=15./(15.-z);
+    float fit=min(.236,.35*viewport.x/viewport.y);
+    gl_Position=vec4(p.x*perspective*fit*viewport.y/viewport.x+offset,y*perspective*fit-.045,0.,1.);
+    gl_PointSize=info.x*scale*perspective;
+  }
+}`,`
+in vec3 light;
+in float kind;
+out vec4 outColor;
+void main(){
+  vec2 q=gl_PointCoord*2.-1.;
+  float d=length(q);
+  float core=exp(-4.8*d*d)*(1.-smoothstep(.72,1.,d));
+  float spikes=kind>1.5 ? .22*exp(-27.*min(abs(q.x),abs(q.y)))*(1.-smoothstep(0.,1.,max(abs(q.x),abs(q.y))) : 0.;
+  if(kind==3.){
+    float segment=3.14159265/5.;
+    float a=mod(atan(q.x,-q.y)+6.2831853,6.2831853)/segment;
+    float phase=fract(a)*segment;
+    float r0=mix(.79,.35,mod(floor(a),2.));
+    float r1=1.14-r0;
+    float edge=r0*r1*sin(segment)/(r1*sin(segment-phase)+r0*sin(phase));
+    float star=1.-smoothstep(edge-.04,edge+.04,d);
+    outColor=vec4(light*(star+.21*core),1.);
+  }else{
+    outColor=vec4(light*(core+spikes),1.);
+  }
+}`);
+const quad=`
+out vec2 uv;
+void main(){
+  vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);
+  uv=p;
+  gl_Position=vec4(p*2.-1.,0.,1.);
+}`;
+const blur=program(quad,`
+in vec2 uv;
+uniform sampler2D source;
+uniform vec2 delta;
+uniform float threshold;
+out vec4 outColor;
+vec3 sampleLight(vec2 p){return max(texture(source,p).rgb-vec3(threshold),0.);}
+void main(){
+  vec3 c=sampleLight(uv)*.227027;
+  c+=(sampleLight(uv+delta)+sampleLight(uv-delta))*.1945946;
+  c+=(sampleLight(uv+delta*2.)+sampleLight(uv-delta*2.))*.1216216;
+  c+=(sampleLight(uv+delta*3.)+sampleLight(uv-delta*3.))*.054054;
+  c+=(sampleLight(uv+delta*4.)+sampleLight(uv-delta*4.))*.016216;
+  outColor=vec4(c,1.);
+}`);
+const composite=program(quad,`
+in vec2 uv;
+uniform sampler2D scene,nearGlow,midGlow,farGlow;
+uniform float bloom,offset,aspect;
+out vec4 outColor;
+void main(){
+  vec2 p=uv-vec2(.5+offset*.5,.45);
+  p.x*=aspect;
+  float haze=exp(-3.5*dot(p,p));
+  float horizon=exp(-abs(uv.y-.16)*9.);
+  vec3 night=vec3(.0023,.0018,.008)+haze*vec3(.014,.0045,.023)+horizon*vec3(.005,.003,.010);
+  vec3 glow=texture(nearGlow,uv).rgb*.42+texture(midGlow,uv).rgb*.63+texture(farGlow,uv).rgb*.92;
+  vec3 c=night+texture(scene,uv).rgb+glow*bloom;
+  c=pow(1.-exp(-c*1.30),vec3(.49));
+  outColor=vec4(c,1.);
+}`);
+const vao=gl.createVertexArray(), vbo=gl.createBuffer();
+gl.bindVertexArray(vao);
+gl.bindBuffer(gl.ARRAY_BUFFER,vbo);
+gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW);
+for(const [loc,n,offset] of [[0,3,0],[1,3,12],[2,2,24]]){
+  gl.enableVertexAttribArray(loc);
+  gl.vertexAttribPointer(loc,n,gl.FLOAT,false,32,offset);
+}
+const quadVAO=gl.createVertexArray();
+const uniform=(p,name)=>gl.getUniformLocation(p,name);
+const pu=Object.fromEntries(['viewport','angle','time','scale','offset','front','ribbonFront','revealDone','leaderOpacity','leader'].map(n=>[n,uniform(particles,n)]));
+const bu=Object.fromEntries(['source','delta','threshold'].map(n=>[n,uniform(blur,n)]));
+const cu=Object.fromEntries(['scene','nearGlow','midGlow','farGlow','bloom','offset','aspect'].map(n=>[n,uniform(composite,n)]));
+function target(w,h){
+  const texture=gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D,texture);
+  const filter=hdr&&!linearFloat?gl.NEAREST:gl.LINEAR;
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,filter);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,filter);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  gl.texImage2D(gl.TEXTURE_2D,0,hdr?gl.RGBA16F:gl.RGBA8,w,h,0,gl.RGBA,hdr?gl.HALF_FLOAT:gl.UNSIGNED_BYTE,null);
+  const buffer=gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER,buffer);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,texture,0);
+  if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Framebuffer is incomplete');
+  return {w,h,texture,buffer};
+}
+let scene,levels=[],ratio,offset;
+function resize(){
+  for(const item of scene?[scene,...levels.flat()]:[]){
+    gl.deleteFramebuffer(item.buffer);
+    gl.deleteTexture(item.texture);
+  }
+  ratio=Math.min(devicePixelRatio||1,1.6,1920/Math.max(innerWidth,innerHeight));
+  canvas.width=Math.max(1,Math.round(innerWidth*ratio));
+  canvas.height=Math.max(1,Math.round(innerHeight*ratio));
+  offset=innerWidth>900?.22:0;
+  scene=target(canvas.width,canvas.height);
+  levels=[2,4,8].map(divisor=>{
+    const w=Math.max(1,Math.ceil(scene.w/divisor)),h=Math.max(1,Math.ceil(scene.h/divisor));
+    return [target(w,h),target(w,h)];
+  });
+}
+function bindTarget(dst){
+  gl.bindFramebuffer(gl.FRAMEBUFFER,dst?.buffer??null);
+  gl.viewport(0,0,dst?.w??canvas.width,dst?.h??canvas.height);
+}
+function texture(unit,src){
+  gl.activeTexture(gl.TEXTURE0+unit);
+  gl.bindTexture(gl.TEXTURE_2D,src.texture);
+}
+function filter(src,dst,dx,dy,threshold){
+  bindTarget(dst);
+  texture(0,src);
+  gl.uniform2f(bu.delta,dx,dy);
+  gl.uniform1f(bu.threshold,threshold);
+  gl.drawArrays(gl.TRIANGLES,0,3);
+}
+const play=document.querySelector('#play'), bloomButton=document.querySelector('#bloom');
+let spinning=!reducedMotion;
+let introStart=null, progress=reducedMotion?1:0;
+let glow=true,angle=.26,drag=null,last=0,time=0;
+play.textContent=spinning?'暂停旋转':'继续旋转';
+play.onclick=()=>{spinning=!spinning;play.textContent=spinning?'暂停旋转':'继续旋转';};
+bloomButton.onclick=()=>{glow=!glow;bloomButton.textContent='光晕 · '+(glow?'开':'关');bloomButton.setAttribute('aria-pressed',glow);};
+canvas.onpointerdown=e=>{if(progress<1||drag!==null)return;drag=e.clientX;canvas.setPointerCapture(e.pointerId);};
+canvas.onpointermove=e=>{if(drag===null||!canvas.hasPointerCapture(e.pointerId))return;angle+=(e.clientX-drag)*.009;drag=e.clientX;};
+canvas.onlostpointercapture=()=>{drag=null;};
+function frame(now){
+  const dt=Math.min(.05,(now-last)/1000);
+  last=now;
+  time+=dt;
+  if(progress<1){
+    introStart??=now;
+    progress=Math.min(1,(now-introStart)/introDuration);
+  }
+  if(spinning&&drag===null){
+    angle+=dt*.16;
+  }
+  bindTarget(scene);
+  gl.clearColor(0,0,0,0);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.ONE,gl.ONE);
+  gl.useProgram(particles);
+  gl.bindVertexArray(vao);
+  gl.uniform2f(pu.viewport,scene.w,scene.h);
+  gl.uniform1f(pu.scale,Math.max(.65,ratio));
+  gl.uniform1f(pu.angle,angle);
+  gl.uniform1f(pu.time,time);
+  gl.uniform1f(pu.offset,offset);
+  const lead=entrance(progress);
+  gl.uniform1f(pu.front,lead.front);
+  gl.uniform1f(pu.ribbonFront,lead.ribbon?lead.t:1);
+  gl.uniform1f(pu.revealDone,progress===1?1:0);
+  gl.uniform1f(pu.leaderOpacity,lead.opacity);
+  gl.uniform3f(pu.leader,lead.x,lead.y,lead.z);
+  gl.drawArrays(gl.POINTS,0,treeCount+starCount+(lead.opacity>0?1:0));
+  gl.disable(gl.BLEND);
+  gl.bindVertexArray(quadVAO);
+  if(glow){
+    gl.useProgram(blur);
+    gl.uniform1i(bu.source,0);
+    for(const [horizontal,vertical] of levels){
+      filter(scene,horizontal,1.15/horizontal.w,0,hdr?.35:.24);
+      filter(horizontal,vertical,0,1.15/vertical.h,0);
+    }
+  }
+  bindTarget(null);
+  gl.useProgram(composite);
+  [scene,...levels.map(pair=>pair[1])].forEach((src,i)=>texture(i,glow?src:scene));
+  [cu.scene,cu.nearGlow,cu.midGlow,cu.farGlow].forEach((loc,i)=>gl.uniform1i(loc,i));
+  gl.uniform1f(cu.bloom,glow?1:0);
+  gl.uniform1f(cu.aspect,scene.w/scene.h);
+  gl.uniform1f(cu.offset,offset);
+  gl.drawArrays(gl.TRIANGLES,0,3);
+  requestAnimationFrame(frame);
+}
+resize();
+window.addEventListener('resize',resize);
+requestAnimationFrame(frame);
+}
+try {
+  if (enhanced) {
+    try { startWebGLTree(); }
+    catch (error) {
+      console.warn(error);
+      startCanvasTree(vertices,treeCount);
+    }
+  } else {
+    startCanvasTree(vertices,treeCount);
+  }
+}catch(error){
+  console.error(error);
+  const message=document.querySelector('#error');
+  message.textContent='无法启动画布。请在浏览器中打开此 HTML 文件。';
+  message.hidden=false;
+}
+</script>
+</body>
+</html>
